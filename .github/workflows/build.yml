@@ -1,3 +1,4 @@
+
 name: Abood Client — Horizon 26.3
 
 on:
@@ -12,6 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,14 +23,6 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Run project tests
-        run: cargo test --all-targets
-
-      # The Horizon SDK is pinned in horizon-mod.toml. This step installs
-      # the matching builder and fetches/verifies that SDK before native build.
       - name: Install pinned Horizon builder
         run: |
           HORIZON_REV="$(python3 -c 'import tomllib; print(tomllib.load(open("horizon-mod.toml", "rb"))["native"]["horizon"])')"
@@ -36,6 +30,12 @@ jobs:
 
       - name: Fetch and validate pinned SDK
         run: cargo horizon-mod check
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run project tests
+        run: cargo test --all-targets
 
       - name: Build native HMOD
         run: cargo horizon-mod build
