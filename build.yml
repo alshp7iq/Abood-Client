@@ -1,0 +1,48 @@
+name: Abood Client — Horizon 26.3
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run project tests
+        run: cargo test --all-targets
+
+      # The Horizon SDK is pinned in horizon-mod.toml. This step installs
+      # the matching builder and fetches/verifies that SDK before native build.
+      - name: Install pinned Horizon builder
+        run: |
+          HORIZON_REV="$(python3 -c 'import tomllib; print(tomllib.load(open("horizon-mod.toml", "rb"))["native"]["horizon"])')"
+          cargo install --locked --git https://github.com/horizon-rust/horizon --rev "$HORIZON_REV" cargo-horizon-mod
+
+      - name: Fetch and validate pinned SDK
+        run: cargo horizon-mod check
+
+      - name: Build native HMOD
+        run: cargo horizon-mod build
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: abood-client-hmod
+          path: target/horizon-mod/*.hmod
+          if-no-files-found: error
