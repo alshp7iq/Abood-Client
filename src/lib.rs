@@ -140,7 +140,7 @@ impl Hooks for AboodClient {
         }
 
         let Some(kind) = host
-            .entity(event.entity)
+            .entity(event.entity.id())
             .and_then(|entity| entity.kind(host))
         else {
             return;
