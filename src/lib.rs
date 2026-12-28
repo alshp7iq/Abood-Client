@@ -90,20 +90,9 @@ impl Hooks for AboodClient {
             return;
         };
 
-        // The swap key is queued for the game's next normal input drain. Restore the
-        // previous hotbar selection on a later tick, after the offhand confirms the swap.
-        let pending = self.restore_hotbar_slot.load(Ordering::Relaxed);
-        if pending != u8::MAX {
-            if host
-                .local_held_stack(mod_api::Hand::Off)
-                .is_some_and(|stack| stack.item() == totem)
-            {
-                let _ = host.select_hotbar_slot(pending);
-                self.restore_hotbar_slot.store(u8::MAX, Ordering::Relaxed);
-            }
-            return;
-        }
-
+        // Move a totem from any of the 36 main inventory slots straight to the
+        // offhand through the player's normal inventory menu click path. This does
+        // not open the inventory screen or temporarily change the selected hotbar slot.
         if host
             .local_held_stack(mod_api::Hand::Off)
             .is_some_and(|stack| stack.item() == totem)
@@ -111,27 +100,30 @@ impl Hooks for AboodClient {
             return;
         }
 
-        let Some(inventory) = host.local_inventory() else {
-            return;
-        };
-        let Some(slot) = inventory
-            .iter()
-            .take(9)
-            .position(|stack| stack.as_ref().is_some_and(|stack| stack.item() == totem))
+        let Some(menu) = host
+            .local_player()
+            .and_then(|player| player.container_menu(host))
         else {
             return;
         };
-        let Some(previous) = host.local_selected_slot() else {
+
+        // InventoryMenu order: 9..=35 main inventory, 36..=44 hotbar,
+        // and 45 offhand. The first matching totem is swapped directly to offhand.
+        let Some(slot) = (9..45).find(|&slot| {
+            menu.slot(host, slot)
+                .flatten()
+                .is_some_and(|stack| stack.item() == totem)
+        }) else {
             return;
         };
 
-        if host.select_hotbar_slot(slot as u8).is_ok()
-            && host.click_mapping("key.swapOffhand").is_ok()
-        {
-            self.restore_hotbar_slot.store(previous, Ordering::Relaxed);
-        } else {
-            let _ = host.select_hotbar_slot(previous);
-        }
+        let _ = menu.click(
+            host,
+            &[mod_api::MenuClick::Swap {
+                slot,
+                with: mod_api::SwapWith::Offhand,
+            }],
+        );
     }
 
     fn entity_size(&self, host: &dyn mod_api::Host, event: &mut mod_api::EntitySizeEvent<'_>) {
