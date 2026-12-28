@@ -1,7 +1,12 @@
-//! Abood Client — Horizon 26.3 project entry point.
-//!
-//! This is a project scaffold. The planned gameplay features are
-//! identifiers only and are not implemented yet.
+
+use mod_api::{self, Hooks};
+
+/// Abood Client mod implementation.
+#[derive(Default)]
+struct AboodClient;
+
+#[mod_api::horizon_mod]
+impl Hooks for AboodClient {}
 
 /// Project feature identifiers.
 pub mod features {
