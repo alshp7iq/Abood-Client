@@ -1,21 +1,24 @@
 //! Abood Client — Horizon 26.3 project entry point.
 //!
-//! This is deliberately a safe project scaffold, not a functioning combat client.
-//! Client-side combat, inventory mutation, and entity-hitbox APIs have not yet been
-//! implemented or verified against the pinned Horizon SDK.
+//! This is a project scaffold. The planned gameplay features are
+//! identifiers only and are not implemented yet.
 
-/// Project feature identifiers. These are metadata only; they do not activate cheats.
+/// Project feature identifiers.
 pub mod features {
     /// Planned automatic totem management.
     pub const AUTO_TOTEM: &str = "auto_totem";
-    /// Planned target-assist functionality for private/test worlds only.
+
+    /// Planned target-assist functionality.
     pub const TARGET_ASSIST: &str = "target_assist";
-    /// Planned entity hitbox visualization/testing.
+
+    /// Planned entity hitbox tools.
     pub const HITBOX_TOOLS: &str = "hitbox_tools";
 }
 
-/// Build marker used by tests and CI.
+/// Project name.
 pub const CLIENT_NAME: &str = "Abood Client";
+
+/// Target Minecraft game version.
 pub const TARGET_GAME: &str = "26.3";
 
 #[cfg(test)]
