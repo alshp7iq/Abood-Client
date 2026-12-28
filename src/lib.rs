@@ -1,4 +1,4 @@
-use mod_api::{self, Hooks};
+use mod_api::{self, ClientInputClientHost, ClientViewClientHost, Hooks};
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering},
@@ -42,7 +42,7 @@ impl Hooks for AboodClient {
                 .label("Abood Client: Aura"),
         );
         registrar.register_key_mapping(
-            mod_api::KeyRegistration::new(TOTEM_KEY, "key.keyboard.t")
+            mod_api::KeyRegistration::new(TOTEM_KEY, "key.keyboard.g")
                 .label("Abood Client: Auto Totem"),
         );
         registrar.register_key_mapping(
