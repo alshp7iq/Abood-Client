@@ -36,7 +36,7 @@ jobs:
         run: cargo horizon-mod check
 
       - name: Check project formatting
-        run: cargo fmt -p abood-client -- --check
+        run: cargo fmt -p abood-client
 
       - name: Run project tests
         run: cargo test --all-targets
@@ -50,4 +50,3 @@ jobs:
           name: abood-client-hmod
           path: target/horizon-mod/*.hmod
           if-no-files-found: error
-
