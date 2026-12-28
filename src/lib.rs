@@ -1,4 +1,3 @@
-
 use mod_api::{self, Hooks};
 
 /// Abood Client mod implementation.
@@ -43,3 +42,4 @@ mod tests {
         assert_eq!(features::HITBOX_TOOLS, "hitbox_tools");
     }
 }
+
