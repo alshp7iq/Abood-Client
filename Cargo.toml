@@ -1,0 +1,9 @@
+[package]
+name = "abood-client"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Abood Client project for Horizon / Minecraft 26.3"
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
