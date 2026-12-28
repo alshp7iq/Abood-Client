@@ -12,13 +12,24 @@ const HITBOX_KEY: &str = "hitbox";
 static TOTEM_ITEM: OnceLock<mod_api::ItemKey> = OnceLock::new();
 
 /// Abood Client: client-side combat helpers and player hitbox sizing.
-#[derive(Default)]
 struct AboodClient {
     aura_enabled: AtomicBool,
     totem_enabled: AtomicBool,
     hitbox_enabled: AtomicBool,
     attack_tick: AtomicU32,
     restore_hotbar_slot: AtomicU8,
+}
+
+impl Default for AboodClient {
+    fn default() -> Self {
+        Self {
+            aura_enabled: AtomicBool::new(false),
+            totem_enabled: AtomicBool::new(false),
+            hitbox_enabled: AtomicBool::new(false),
+            attack_tick: AtomicU32::new(0),
+            restore_hotbar_slot: AtomicU8::new(u8::MAX),
+        }
+    }
 }
 
 #[mod_api::horizon_mod]
@@ -128,10 +139,13 @@ impl Hooks for AboodClient {
             return;
         }
 
-        let Some(kind) = host.entity_kind(event.entity) else {
+        let Some(kind) = host
+            .entity(event.entity)
+            .and_then(|entity| entity.kind(host))
+        else {
             return;
         };
-        if host.entity_type_key_id(kind) != "minecraft:player" {
+        if kind.id(host) != "minecraft:player" {
             return;
         }
 
