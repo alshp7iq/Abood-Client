@@ -73,30 +73,51 @@ impl Hooks for AboodClient {
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
-        if AURA_MAPPING.get().is_some_and(|key| key.consume_click(host).unwrap_or(false)) {
+        if AURA_MAPPING
+            .get()
+            .is_some_and(|key| key.consume_click(host).unwrap_or(false))
+        {
             let enabled = !self.aura_enabled.fetch_xor(true, Ordering::Relaxed);
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Aura Enabled" } else { "Aura Disabled" },
+                if enabled {
+                    "Aura Enabled"
+                } else {
+                    "Aura Disabled"
+                },
                 "aura_status",
             );
         }
-        if TOTEM_MAPPING.get().is_some_and(|key| key.consume_click(host).unwrap_or(false)) {
+        if TOTEM_MAPPING
+            .get()
+            .is_some_and(|key| key.consume_click(host).unwrap_or(false))
+        {
             let enabled = !self.totem_enabled.fetch_xor(true, Ordering::Relaxed);
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Auto Totem Enabled" } else { "Auto Totem Disabled" },
+                if enabled {
+                    "Auto Totem Enabled"
+                } else {
+                    "Auto Totem Disabled"
+                },
                 "totem_status",
             );
         }
-        if HITBOX_MAPPING.get().is_some_and(|key| key.consume_click(host).unwrap_or(false)) {
+        if HITBOX_MAPPING
+            .get()
+            .is_some_and(|key| key.consume_click(host).unwrap_or(false))
+        {
             let enabled = !self.hitbox_enabled.fetch_xor(true, Ordering::Relaxed);
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Hitbox Enabled" } else { "Hitbox Disabled" },
+                if enabled {
+                    "Hitbox Enabled"
+                } else {
+                    "Hitbox Disabled"
+                },
                 "hitbox_status",
             );
         }
@@ -107,7 +128,10 @@ impl Hooks for AboodClient {
 
         // Use vanilla's own attack mapping so ordinary reach, cooldown and server checks apply.
         if self.aura_enabled.load(Ordering::Relaxed)
-            && matches!(host.crosshair_target(), Some(mod_api::CrosshairTarget::Entity { .. }))
+            && matches!(
+                host.crosshair_target(),
+                Some(mod_api::CrosshairTarget::Entity { .. })
+            )
             && self.attack_tick.fetch_add(1, Ordering::Relaxed) % 2 == 0
         {
             if let Some(attack) = ATTACK_MAPPING.get() {
