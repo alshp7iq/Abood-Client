@@ -1,4 +1,3 @@
-use mod_api::prelude::*;
 use mod_api::{self, Hooks, ModToast, Text};
 use std::sync::{
     OnceLock,
@@ -135,7 +134,7 @@ impl Hooks for AboodClient {
                 slot,
                 with: mod_api::SwapWith::Offhand,
             }],
-        ).is_ok() {
+        ) {
             notify(host, "Auto Totem Completed", "Totem moved to offhand", "totem-completed");
         }
     }
