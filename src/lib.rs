@@ -31,6 +31,8 @@ struct AboodClient {
     totem_enabled: AtomicBool,
     hitbox_enabled: AtomicBool,
     attack_tick: AtomicU32,
+    pending_totem_transfer: AtomicBool,
+    pending_totem_ticks: AtomicU32,
 }
 
 #[mod_api::sunrise_mod]
@@ -127,12 +129,31 @@ impl Hooks for AboodClient {
         };
 
         // InventoryMenu: offhand is slot 45; main inventory and hotbar are slots 9..=44.
-        if menu
+        let offhand_has_totem = menu
             .slot(host, 45)
             .flatten()
-            .is_some_and(|stack| stack.item() == totem)
-        {
+            .is_some_and(|stack| stack.item() == totem);
+        if offhand_has_totem {
+            if self.pending_totem_transfer.swap(false, Ordering::Relaxed) {
+                self.pending_totem_ticks.store(0, Ordering::Relaxed);
+                notify(
+                    host,
+                    "Auto Totem Equipped",
+                    "Totem is now visible in your offhand",
+                    "totem_equipped",
+                );
+            }
             return;
+        }
+
+        // Do not announce completion merely because a click was submitted. Wait for
+        // the offhand slot to reflect the totem; retry only if no update arrives.
+        if self.pending_totem_transfer.load(Ordering::Relaxed) {
+            if self.pending_totem_ticks.fetch_add(1, Ordering::Relaxed) < 20 {
+                return;
+            }
+            self.pending_totem_transfer.store(false, Ordering::Relaxed);
+            self.pending_totem_ticks.store(0, Ordering::Relaxed);
         }
 
         let Some(slot) = (9..45).find(|&slot| {
@@ -150,11 +171,13 @@ impl Hooks for AboodClient {
                 with: SwapWith::Offhand,
             }],
         ) {
+            self.pending_totem_transfer.store(true, Ordering::Relaxed);
+            self.pending_totem_ticks.store(0, Ordering::Relaxed);
             notify(
                 host,
-                "Auto Totem Completed",
-                "Totem moved to offhand",
-                "totem_completed",
+                "Auto Totem Transfer Sent",
+                "Waiting for the offhand slot to update",
+                "totem_transfer_sent",
             );
         }
     }
