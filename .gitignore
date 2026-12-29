@@ -1,4 +1,6 @@
 /target
 /.horizon
+/.sunrise
 /mod.wasm
 *.hmod
+*.smod
