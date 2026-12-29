@@ -1,3 +1,4 @@
+use mod_api::prelude::*;
 use mod_api::{self, Hooks, ModToast, Text};
 use std::sync::{
     OnceLock,
