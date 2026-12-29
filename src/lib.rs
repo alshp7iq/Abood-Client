@@ -187,7 +187,7 @@ impl Hooks for AboodClient {
             }
         }
 
-        // Crystal Aura: require an enemy player standing 0.5..=1.0 blocks
+        // Crystal Aura: require an enemy player standing 1.0..=2.0 blocks
         // above the obsidian top, then place a crystal and attack the crystal entity.
         if self.crystal_enabled.load(Ordering::Relaxed) {
             let Some(local_player) = host.local_player() else {
@@ -244,10 +244,10 @@ impl Hooks for AboodClient {
                 }
 
                 if let Some(pos) = base {
-                    let min_enemy = [pos[0] as f64, pos[1] as f64 + 1.49, pos[2] as f64];
+                    let min_enemy = [pos[0] as f64, pos[1] as f64 + 2.0, pos[2] as f64];
                     let max_enemy = [
                         pos[0] as f64 + 1.0,
-                        pos[1] as f64 + 3.0,
+                        pos[1] as f64 + 4.0,
                         pos[2] as f64 + 1.0,
                     ];
                     let mut enemy_above = false;
@@ -266,7 +266,7 @@ impl Hooks for AboodClient {
                         let height = min_y - (pos[1] as f64 + 1.0);
                         let overlaps_x = max_x > pos[0] as f64 && min_x < pos[0] as f64 + 1.0;
                         let overlaps_z = max_z > pos[2] as f64 && min_z < pos[2] as f64 + 1.0;
-                        if (0.5..=1.0).contains(&height) && overlaps_x && overlaps_z {
+                        if (1.0..=2.0).contains(&height) && overlaps_x && overlaps_z {
                             enemy_above = true;
                             return Break(());
                         }
@@ -446,12 +446,12 @@ mod tests {
     }
 
     #[test]
-    fn crystal_height_window_is_half_to_one_block_above_obsidian_top() {
+    fn crystal_height_window_is_one_to_two_blocks_above_obsidian_top() {
         let valid =
-            |feet_y: f64, block_y: i32| (0.5..=1.0).contains(&(feet_y - (block_y as f64 + 1.0)));
-        assert!(valid(65.5, 64));
+            |feet_y: f64, block_y: i32| (1.0..=2.0).contains(&(feet_y - (block_y as f64 + 1.0)));
         assert!(valid(66.0, 64));
-        assert!(!valid(65.49, 64));
-        assert!(!valid(66.01, 64));
+        assert!(valid(67.0, 64));
+        assert!(!valid(65.99, 64));
+        assert!(!valid(67.01, 64));
     }
 }
