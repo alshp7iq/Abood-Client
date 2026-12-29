@@ -1,4 +1,5 @@
-use mod_api::{self, Hooks, prelude::{ClientInputClientHost, ClientViewClientHost}};
+use mod_api::prelude::*;
+use mod_api::{self, Hooks, ModToast, Text};
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering},
@@ -8,6 +9,14 @@ const MOD_ID: &str = "abood_client";
 const AURA_KEY: &str = "aura";
 const TOTEM_KEY: &str = "auto_totem";
 const HITBOX_KEY: &str = "hitbox";
+
+fn notify(host: &dyn mod_api::ClientHost, title: &str, description: &str, token: &str) {
+    let toast = ModToast::new(Text::literal(title))
+        .description(Text::literal(description))
+        .display_time(2500)
+        .token(token);
+    let _ = host.add_toast(toast);
+}
 
 static TOTEM_ITEM: OnceLock<mod_api::ItemKey> = OnceLock::new();
 
@@ -57,13 +66,16 @@ impl Hooks for AboodClient {
         _: &mut mod_api::ClientTickPreEvent,
     ) {
         if host.consume_click(MOD_ID, AURA_KEY) {
-            self.aura_enabled.fetch_xor(true, Ordering::Relaxed);
+            let enabled = !self.aura_enabled.fetch_xor(true, Ordering::Relaxed);
+            notify(host, "Abood Client", if enabled { "Aura Enabled" } else { "Aura Disabled" }, "aura-status");
         }
         if host.consume_click(MOD_ID, TOTEM_KEY) {
-            self.totem_enabled.fetch_xor(true, Ordering::Relaxed);
+            let enabled = !self.totem_enabled.fetch_xor(true, Ordering::Relaxed);
+            notify(host, "Abood Client", if enabled { "Auto Totem Enabled" } else { "Auto Totem Disabled" }, "totem-status");
         }
         if host.consume_click(MOD_ID, HITBOX_KEY) {
-            self.hitbox_enabled.fetch_xor(true, Ordering::Relaxed);
+            let enabled = !self.hitbox_enabled.fetch_xor(true, Ordering::Relaxed);
+            notify(host, "Abood Client", if enabled { "Hitbox Enabled" } else { "Hitbox Disabled" }, "hitbox-status");
         }
 
         if !host.playing() {
@@ -117,13 +129,15 @@ impl Hooks for AboodClient {
             return;
         };
 
-        let _ = menu.click(
+        if menu.click(
             host,
             &[mod_api::MenuClick::Swap {
                 slot,
                 with: mod_api::SwapWith::Offhand,
             }],
-        );
+        ).is_ok() {
+            notify(host, "Auto Totem Completed", "Totem moved to offhand", "totem-completed");
+        }
     }
 
     fn entity_size(&self, host: &dyn mod_api::Host, event: &mut mod_api::EntitySizeEvent<'_>) {
