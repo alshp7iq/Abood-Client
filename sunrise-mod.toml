@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Abood Client native mod for Starling 0.9.3 / Minecraft 26.3"
 authors = ["alshp7iq"]
 license = "MIT"
-side = "client"
+side = "both"
 
 [native]
 game = "26.3"
