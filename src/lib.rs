@@ -186,10 +186,13 @@ impl Hooks for AboodClient {
         if !self.hitbox_enabled.load(Ordering::Relaxed) {
             return;
         }
-        let Some(kind) = event.entity.kind(host) else {
-            return;
-        };
-        if kind.id(host) != "minecraft:player" {
+        if event
+            .entity
+            .kind(host)
+            .and_then(|kind| kind.id(host))
+            .as_deref()
+            != Some("minecraft:player")
+        {
             return;
         }
         event.size[0] = 1.2;
