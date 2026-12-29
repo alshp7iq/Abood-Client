@@ -21,7 +21,7 @@ fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
     let mut toast = ModToast::new(Text::literal(title));
     toast.description = Some(Text::literal(description));
     toast.display_ms = Some(2500);
-    toast.kind = Identifier::parse(format!("{MOD_ID}:{token}")).ok();
+    toast.kind = Identifier::parse(&format!("{MOD_ID}:{token}")).ok();
     let _ = host.add_toast(toast);
 }
 
@@ -55,7 +55,7 @@ impl Hooks for AboodClient {
         );
     }
 
-    fn client_setup(&self, context: &mut dyn ClientSetupContext, _: &mut ClientSetupEvent<'_>) {
+    fn client_setup(&self, context: &mut dyn ClientSetupContext, _: &mut ClientSetupEvent) {
         if let Ok(mapping) = context.mod_key_mapping(MOD_ID, AURA_KEY) {
             let _ = AURA_MAPPING.set(mapping);
         }
@@ -70,7 +70,7 @@ impl Hooks for AboodClient {
         }
     }
 
-    fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent<'_>) {
+    fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
         if AURA_MAPPING.get().is_some_and(|key| key.consume_click(host).unwrap_or(false)) {
             let enabled = !self.aura_enabled.fetch_xor(true, Ordering::Relaxed);
             notify(
