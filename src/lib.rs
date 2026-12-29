@@ -173,7 +173,7 @@ impl Hooks for AboodClient {
                             // The client SDK exposes the block under the crosshair here.
                             // Releasing the vanilla use delay lets the held crystal action repeat.
                             let _ = host.set_right_click_delay(0);
-                            if use_key.click(host) {
+                            if use_key.click(host).is_ok() {
                                 self.crystal_placed_pending.store(true, Ordering::Relaxed);
                             }
                         }
