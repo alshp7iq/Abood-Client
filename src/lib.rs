@@ -175,6 +175,18 @@ impl Hooks for AboodClient {
             }
         }
 
+        // Restore the player's original view if Crystal Aura was disabled mid-aim.
+        if !self.crystal_enabled.load(Ordering::Relaxed) {
+            if let Ok(mut guard) = self.crystal_aim_restore.lock() {
+                if let Some((rotation, _)) = guard.take() {
+                    let _ = host.set_local_rotation(rotation[0], rotation[1]);
+                }
+            }
+            if let Ok(mut guard) = self.crystal_base.lock() {
+                *guard = None;
+            }
+        }
+
         // Crystal Aura: require an enemy player standing 0.5..=1.0 blocks
         // above the obsidian top, then place a crystal and attack the crystal entity.
         if self.crystal_enabled.load(Ordering::Relaxed) {
@@ -226,13 +238,13 @@ impl Hooks for AboodClient {
                         host.crosshair_target()
                     {
                         if state.block() == obsidian {
-                            base = Some(pos);
+                            base = Some([pos.x, pos.y, pos.z]);
                         }
                     }
                 }
 
                 if let Some(pos) = base {
-                    let min_enemy = [pos[0] as f64, pos[1] as f64 + 1.5, pos[2] as f64];
+                    let min_enemy = [pos[0] as f64, pos[1] as f64 + 1.49, pos[2] as f64];
                     let max_enemy = [pos[0] as f64 + 1.0, pos[1] as f64 + 3.0, pos[2] as f64 + 1.0];
                     let mut enemy_above = false;
                     let _ = level.visit_entities_in(
@@ -336,7 +348,7 @@ impl Hooks for AboodClient {
                         } else if matches!(
                             host.crosshair_target(),
                             Some(mod_api::CrosshairTarget::Block { pos: target_pos, state, .. })
-                                if target_pos == pos && state.block() == obsidian
+                                if target_pos.x == pos[0] && target_pos.y == pos[1] && target_pos.z == pos[2] && state.block() == obsidian
                         ) {
                             let _ = host.set_right_click_delay(0);
                             if use_key.click(host).is_ok() {
