@@ -3,7 +3,8 @@ use mod_api::{
     Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick, ModKeyMappingRef,
     ModToast, Registrar, RegistrationContext, SwapWith, Text, VanillaKeyMappingRef,
 };
-use std::sync::OnceLock;
+use std::ops::ControlFlow::{Break, Continue};
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 const MOD_ID: &str = "abood_client";
@@ -39,6 +40,8 @@ struct AboodClient {
     pending_totem_transfer: AtomicBool,
     pending_totem_ticks: AtomicU32,
     crystal_placed_pending: AtomicBool,
+    crystal_base: Mutex<Option<[i32; 3]>>,
+    crystal_aim_restore: Mutex<Option<([f32; 2], u8)>>,
 }
 
 #[mod_api::sunrise_mod]
@@ -172,32 +175,175 @@ impl Hooks for AboodClient {
             }
         }
 
-        // Crystal Aura works on an obsidian block under the crosshair.
-        // The current ClientHost API does not expose nearby-entity enumeration here,
-        // so this mode does not claim to enforce the requested enemy-height filter.
+        // Crystal Aura: require an enemy player standing 0.5..=1.0 blocks
+        // above the obsidian top, then place a crystal and attack the crystal entity.
         if self.crystal_enabled.load(Ordering::Relaxed) {
-            if let (Some(obsidian), Some(use_key), Some(attack_key)) = (
-                OBSIDIAN_BLOCK.get().copied(),
-                USE_MAPPING.get(),
-                ATTACK_MAPPING.get(),
-            ) {
-                match host.crosshair_target() {
-                    Some(mod_api::CrosshairTarget::Block { state, .. })
-                        if state.block() == obsidian =>
+            let Some(local_player) = host.local_player() else {
+                return;
+            };
+            let Some(level) = local_player.level(host) else {
+                return;
+            };
+            let Some(obsidian) = OBSIDIAN_BLOCK.get().copied() else {
+                return;
+            };
+            let Some(use_key) = USE_MAPPING.get() else {
+                return;
+            };
+            let Some(attack_key) = ATTACK_MAPPING.get() else {
+                return;
+            };
+
+            // Complete a previously prepared aim on the next tick, when the
+            // committed crosshair result has been refreshed for the crystal.
+            let aimed = self.crystal_aim_restore.lock().ok().and_then(|g| *g);
+            if let Some((restore_rotation, attempts)) = aimed {
+                let aimed_at_crystal = matches!(
+                    host.crosshair_target(),
+                    Some(mod_api::CrosshairTarget::Entity { entity, .. })
+                        if entity.kind(host)
+                            .and_then(|kind| kind.id(host))
+                            .as_deref() == Some("minecraft:end_crystal")
+                );
+                if aimed_at_crystal {
+                    let _ = attack_key.click(host);
+                    let _ = host.set_local_rotation(restore_rotation[0], restore_rotation[1]);
+                    if let Ok(mut guard) = self.crystal_aim_restore.lock() {
+                        *guard = None;
+                    }
+                } else if attempts >= 2 {
+                    let _ = host.set_local_rotation(restore_rotation[0], restore_rotation[1]);
+                    if let Ok(mut guard) = self.crystal_aim_restore.lock() {
+                        *guard = None;
+                    }
+                } else if let Ok(mut guard) = self.crystal_aim_restore.lock() {
+                    *guard = Some((restore_rotation, attempts + 1));
+                }
+            } else {
+                let mut base = self.crystal_base.lock().ok().and_then(|g| *g);
+                if base.is_none() {
+                    if let Some(mod_api::CrosshairTarget::Block { pos, state, .. }) =
+                        host.crosshair_target()
                     {
-                        let _ = host.set_right_click_delay(0);
-                        if use_key.click(host).is_ok() {
-                            self.crystal_placed_pending.store(true, Ordering::Relaxed);
+                        if state.block() == obsidian {
+                            base = Some(pos);
                         }
                     }
-                    Some(mod_api::CrosshairTarget::Entity { .. })
-                        if self.crystal_placed_pending.swap(false, Ordering::Relaxed) =>
-                    {
-                        if attack_key.click(host).is_ok() {
-                            self.crystal_placed_pending.store(false, Ordering::Relaxed);
+                }
+
+                if let Some(pos) = base {
+                    let min_enemy = [pos[0] as f64, pos[1] as f64 + 1.5, pos[2] as f64];
+                    let max_enemy = [pos[0] as f64 + 1.0, pos[1] as f64 + 3.0, pos[2] as f64 + 1.0];
+                    let mut enemy_above = false;
+                    let _ = level.visit_entities_in(
+                        host,
+                        min_enemy,
+                        max_enemy,
+                        &mut |entity| {
+                            if entity == local_player.entity()
+                                || entity.kind(host)
+                                    .and_then(|kind| kind.id(host))
+                                    .as_deref() != Some("minecraft:player")
+                            {
+                                return Continue(());
+                            }
+                            let Some([[min_x, min_y, min_z], [max_x, _, max_z]]) =
+                                entity.bounding_box(host)
+                            else {
+                                return Continue(());
+                            };
+                            let height = min_y - (pos[1] as f64 + 1.0);
+                            let overlaps_x = max_x > pos[0] as f64 && min_x < pos[0] as f64 + 1.0;
+                            let overlaps_z = max_z > pos[2] as f64 && min_z < pos[2] as f64 + 1.0;
+                            if (0.5..=1.0).contains(&height) && overlaps_x && overlaps_z {
+                                enemy_above = true;
+                                return Break(());
+                            }
+                            Continue(())
+                        },
+                    );
+
+                    if !enemy_above {
+                        if let Ok(mut guard) = self.crystal_base.lock() {
+                            *guard = None;
+                        }
+                        self.crystal_placed_pending.store(false, Ordering::Relaxed);
+                    } else {
+                        if let Ok(mut guard) = self.crystal_base.lock() {
+                            *guard = Some(pos);
+                        }
+
+                        let min_crystal = [
+                            pos[0] as f64 - 1.0,
+                            pos[1] as f64 + 1.0,
+                            pos[2] as f64 - 1.0,
+                        ];
+                        let max_crystal = [
+                            pos[0] as f64 + 2.0,
+                            pos[1] as f64 + 4.0,
+                            pos[2] as f64 + 2.0,
+                        ];
+                        let mut crystal = None;
+                        let _ = level.visit_entities_in(
+                            host,
+                            min_crystal,
+                            max_crystal,
+                            &mut |entity| {
+                                if entity.kind(host)
+                                    .and_then(|kind| kind.id(host))
+                                    .as_deref() == Some("minecraft:end_crystal")
+                                {
+                                    crystal = Some(entity);
+                                    return Break(());
+                                }
+                                Continue(())
+                            },
+                        );
+
+                        if let Some(crystal_entity) = crystal {
+                            if matches!(
+                                host.crosshair_target(),
+                                Some(mod_api::CrosshairTarget::Entity { entity, .. })
+                                    if entity == crystal_entity
+                            ) {
+                                let _ = attack_key.click(host);
+                            } else if let Some([[cx, cy, cz], [ex, ey, ez]]) =
+                                crystal_entity.bounding_box(host)
+                            {
+                                let target = [
+                                    (cx + ex) * 0.5,
+                                    (cy + ey) * 0.5,
+                                    (cz + ez) * 0.5,
+                                ];
+                                let Some(origin) = local_player.entity().position(host) else {
+                                    return;
+                                };
+                                let eye = [origin[0], origin[1] + 1.62, origin[2]];
+                                let dx = target[0] - eye[0];
+                                let dy = target[1] - eye[1];
+                                let dz = target[2] - eye[2];
+                                let horizontal = (dx * dx + dz * dz).sqrt();
+                                let yaw = (dz.atan2(dx).to_degrees() - 90.0) as f32;
+                                let pitch = (-dy.atan2(horizontal).to_degrees()) as f32;
+                                if let Some(rotation) = local_player.entity().rotation(host) {
+                                    if host.set_local_rotation(yaw, pitch).is_ok() {
+                                        if let Ok(mut guard) = self.crystal_aim_restore.lock() {
+                                            *guard = Some((rotation, 0));
+                                        }
+                                    }
+                                }
+                            }
+                        } else if matches!(
+                            host.crosshair_target(),
+                            Some(mod_api::CrosshairTarget::Block { pos: target_pos, state, .. })
+                                if target_pos == pos && state.block() == obsidian
+                        ) {
+                            let _ = host.set_right_click_delay(0);
+                            if use_key.click(host).is_ok() {
+                                self.crystal_placed_pending.store(true, Ordering::Relaxed);
+                            }
                         }
                     }
-                    _ => {}
                 }
             }
         }
@@ -296,9 +442,12 @@ mod tests {
 
     #[test]
     fn crystal_height_window_is_half_to_one_block_above_obsidian_top() {
-        assert!((0.5..=1.0).contains(&0.5));
-        assert!((0.5..=1.0).contains(&1.0));
-        assert!(!(0.5..=1.0).contains(&0.49));
-        assert!(!(0.5..=1.0).contains(&1.01));
+        let valid = |feet_y: f64, block_y: i32| {
+            (0.5..=1.0).contains(&(feet_y - (block_y as f64 + 1.0)))
+        };
+        assert!(valid(65.5, 64));
+        assert!(valid(66.0, 64));
+        assert!(!valid(65.49, 64));
+        assert!(!valid(66.01, 64));
     }
 }
