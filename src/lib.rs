@@ -99,7 +99,11 @@ impl Hooks for AboodClient {
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Aura Enabled" } else { "Aura Disabled" },
+                if enabled {
+                    "Aura Enabled"
+                } else {
+                    "Aura Disabled"
+                },
                 "aura_status",
             );
         }
@@ -111,7 +115,11 @@ impl Hooks for AboodClient {
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Auto Totem Enabled" } else { "Auto Totem Disabled" },
+                if enabled {
+                    "Auto Totem Enabled"
+                } else {
+                    "Auto Totem Disabled"
+                },
                 "totem_status",
             );
         }
@@ -123,7 +131,11 @@ impl Hooks for AboodClient {
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Hitbox Enabled" } else { "Hitbox Disabled" },
+                if enabled {
+                    "Hitbox Enabled"
+                } else {
+                    "Hitbox Disabled"
+                },
                 "hitbox_status",
             );
         }
