@@ -1,0 +1,11 @@
+id = "abood_client"
+name = "Abood Client"
+version = "0.1.0"
+description = "Abood Client native mod for Starling 0.9.3 / Minecraft 26.3"
+authors = ["alshp7iq"]
+license = "MIT"
+side = "client"
+
+[native]
+game = "26.3"
+sunrise = "e8f7d1528fd3384287110e52b62f770e0bae0df6"
