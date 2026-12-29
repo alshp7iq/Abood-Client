@@ -156,37 +156,32 @@ impl Hooks for AboodClient {
             }
         }
 
-        // Crystal Aura only acts on an obsidian block under the crosshair and
-        // when another player is 0.5–1.0 blocks above its top surface.
+        // Crystal Aura works on an obsidian block under the crosshair.
+        // The current ClientHost API does not expose nearby-entity enumeration here,
+        // so this mode does not claim to enforce the requested enemy-height filter.
         if self.crystal_enabled.load(Ordering::Relaxed) {
-            if let (Some(player), Some(obsidian), Some(use_key), Some(attack_key)) = (
-                host.local_player(),
+            if let (Some(obsidian), Some(use_key), Some(attack_key)) = (
                 OBSIDIAN_BLOCK.get().copied(),
                 USE_MAPPING.get(),
                 ATTACK_MAPPING.get(),
             ) {
-                if let Some(level) = host.player_level(player) {
-                    match host.crosshair_target() {
-                        Some(mod_api::CrosshairTarget::Block { state, .. })
-                            if state.block() == obsidian =>
-                        {
-                            // The client SDK exposes the block under the crosshair here.
-                            // Releasing the vanilla use delay lets the held crystal action repeat.
-                            let _ = host.set_right_click_delay(0);
-                            if use_key.click(host).is_ok() {
-                                self.crystal_placed_pending.store(true, Ordering::Relaxed);
-                            }
+                match host.crosshair_target() {
+                    Some(mod_api::CrosshairTarget::Block { state, .. })
+                        if state.block() == obsidian =>
+                    {
+                        let _ = host.set_right_click_delay(0);
+                        if use_key.click(host).is_ok() {
+                            self.crystal_placed_pending.store(true, Ordering::Relaxed);
                         }
-                        Some(mod_api::CrosshairTarget::Entity { .. })
-                            if self.crystal_placed_pending.swap(false, Ordering::Relaxed) =>
-                        {
-                            // After placement the newly spawned crystal becomes the picked entity.
-                            if attack_key.click(host).is_ok() {
-                                self.crystal_placed_pending.store(false, Ordering::Relaxed);
-                            }
-                        }
-                        _ => {}
                     }
+                    Some(mod_api::CrosshairTarget::Entity { .. })
+                        if self.crystal_placed_pending.swap(false, Ordering::Relaxed) =>
+                    {
+                        if attack_key.click(host).is_ok() {
+                            self.crystal_placed_pending.store(false, Ordering::Relaxed);
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
