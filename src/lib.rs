@@ -1,4 +1,4 @@
-use mod_api::{self, ClientInputClientHost, ClientViewClientHost, Hooks};
+use mod_api::{self, Hooks, prelude::{ClientInputClientHost, ClientViewClientHost}};
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering},
