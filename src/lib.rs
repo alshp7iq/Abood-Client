@@ -135,7 +135,11 @@ impl Hooks for AboodClient {
             notify(
                 host,
                 "Abood Client",
-                if enabled { "Crystal Aura Enabled (C)" } else { "Crystal Aura Disabled" },
+                if enabled {
+                    "Crystal Aura Enabled (C)"
+                } else {
+                    "Crystal Aura Disabled"
+                },
                 "crystal_status",
             );
         }
