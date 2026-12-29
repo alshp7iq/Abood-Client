@@ -21,10 +21,22 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Install pinned Sunrise mod tool
+      - name: Install the tool shipped with the pinned Sunrise SDK
         run: |
-          cargo install --locked --git https://github.com/sunrise-org/sunrise \
-            --rev 173c60d53fa84e6d32fbef8eaa5c52c332e4482f cargo-sunrise-mod
+          set -euo pipefail
+          archive=/tmp/cargo-sunrise-mod.tar.xz
+          url=https://github.com/sunrise-org/sunrise/releases/download/sdk-814d486a73389a36d02a4e5b1e04e43edd13a439/tool-x86_64-unknown-linux-gnu.tar.xz
+          curl --fail --location --silent --show-error "$url" --output "$archive"
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xJf "$archive" -C "$HOME/.cargo/bin"
+          tool="$(find "$HOME/.cargo/bin" -type f -name cargo-sunrise-mod -print -quit)"
+          test -n "$tool"
+          if [ "$tool" != "$HOME/.cargo/bin/cargo-sunrise-mod" ]; then
+            cp "$tool" "$HOME/.cargo/bin/cargo-sunrise-mod"
+          fi
+          chmod +x "$HOME/.cargo/bin/cargo-sunrise-mod"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          cargo sunrise-mod --version
 
       - name: Verify project against the pinned Sunrise SDK
         run: cargo sunrise-mod check
