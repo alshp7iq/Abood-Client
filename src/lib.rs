@@ -4,8 +4,8 @@ use mod_api::{
     ModToast, Registrar, RegistrationContext, SwapWith, Text, VanillaKeyMappingRef,
 };
 use std::ops::ControlFlow::{Break, Continue};
-use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 const MOD_ID: &str = "abood_client";
 const AURA_KEY: &str = "aura";
@@ -245,35 +245,33 @@ impl Hooks for AboodClient {
 
                 if let Some(pos) = base {
                     let min_enemy = [pos[0] as f64, pos[1] as f64 + 1.49, pos[2] as f64];
-                    let max_enemy = [pos[0] as f64 + 1.0, pos[1] as f64 + 3.0, pos[2] as f64 + 1.0];
+                    let max_enemy = [
+                        pos[0] as f64 + 1.0,
+                        pos[1] as f64 + 3.0,
+                        pos[2] as f64 + 1.0,
+                    ];
                     let mut enemy_above = false;
-                    let _ = level.visit_entities_in(
-                        host,
-                        min_enemy,
-                        max_enemy,
-                        &mut |entity| {
-                            if entity == local_player.entity()
-                                || entity.kind(host)
-                                    .and_then(|kind| kind.id(host))
-                                    .as_deref() != Some("minecraft:player")
-                            {
-                                return Continue(());
-                            }
-                            let Some([[min_x, min_y, min_z], [max_x, _, max_z]]) =
-                                entity.bounding_box(host)
-                            else {
-                                return Continue(());
-                            };
-                            let height = min_y - (pos[1] as f64 + 1.0);
-                            let overlaps_x = max_x > pos[0] as f64 && min_x < pos[0] as f64 + 1.0;
-                            let overlaps_z = max_z > pos[2] as f64 && min_z < pos[2] as f64 + 1.0;
-                            if (0.5..=1.0).contains(&height) && overlaps_x && overlaps_z {
-                                enemy_above = true;
-                                return Break(());
-                            }
-                            Continue(())
-                        },
-                    );
+                    let _ = level.visit_entities_in(host, min_enemy, max_enemy, &mut |entity| {
+                        if entity == local_player.entity()
+                            || entity.kind(host).and_then(|kind| kind.id(host)).as_deref()
+                                != Some("minecraft:player")
+                        {
+                            return Continue(());
+                        }
+                        let Some([[min_x, min_y, min_z], [max_x, _, max_z]]) =
+                            entity.bounding_box(host)
+                        else {
+                            return Continue(());
+                        };
+                        let height = min_y - (pos[1] as f64 + 1.0);
+                        let overlaps_x = max_x > pos[0] as f64 && min_x < pos[0] as f64 + 1.0;
+                        let overlaps_z = max_z > pos[2] as f64 && min_z < pos[2] as f64 + 1.0;
+                        if (0.5..=1.0).contains(&height) && overlaps_x && overlaps_z {
+                            enemy_above = true;
+                            return Break(());
+                        }
+                        Continue(())
+                    });
 
                     if !enemy_above {
                         if let Ok(mut guard) = self.crystal_base.lock() {
@@ -301,9 +299,8 @@ impl Hooks for AboodClient {
                             min_crystal,
                             max_crystal,
                             &mut |entity| {
-                                if entity.kind(host)
-                                    .and_then(|kind| kind.id(host))
-                                    .as_deref() == Some("minecraft:end_crystal")
+                                if entity.kind(host).and_then(|kind| kind.id(host)).as_deref()
+                                    == Some("minecraft:end_crystal")
                                 {
                                     crystal = Some(entity);
                                     return Break(());
@@ -322,11 +319,7 @@ impl Hooks for AboodClient {
                             } else if let Some([[cx, cy, cz], [ex, ey, ez]]) =
                                 crystal_entity.bounding_box(host)
                             {
-                                let target = [
-                                    (cx + ex) * 0.5,
-                                    (cy + ey) * 0.5,
-                                    (cz + ez) * 0.5,
-                                ];
+                                let target = [(cx + ex) * 0.5, (cy + ey) * 0.5, (cz + ez) * 0.5];
                                 let Some(origin) = local_player.entity().position(host) else {
                                     return;
                                 };
@@ -454,9 +447,8 @@ mod tests {
 
     #[test]
     fn crystal_height_window_is_half_to_one_block_above_obsidian_top() {
-        let valid = |feet_y: f64, block_y: i32| {
-            (0.5..=1.0).contains(&(feet_y - (block_y as f64 + 1.0)))
-        };
+        let valid =
+            |feet_y: f64, block_y: i32| (0.5..=1.0).contains(&(feet_y - (block_y as f64 + 1.0)));
         assert!(valid(65.5, 64));
         assert!(valid(66.0, 64));
         assert!(!valid(65.49, 64));
