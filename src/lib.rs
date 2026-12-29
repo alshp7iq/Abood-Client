@@ -29,50 +29,6 @@ fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
     let _ = host.add_toast(toast);
 }
 
-fn enemy_above_obsidian(
-    host: &dyn ClientHost,
-    level: mod_api::LevelRef,
-    block: [i32; 3],
-) -> bool {
-    let camera = host.camera_entity();
-    let min = [
-        block[0] as f64 - 1.5,
-        block[1] as f64 + 1.45,
-        block[2] as f64 - 1.5,
-    ];
-    let max = [
-        block[0] as f64 + 2.5,
-        block[1] as f64 + 2.05,
-        block[2] as f64 + 2.5,
-    ];
-    let mut found = false;
-    let _ = host.level_visit_entities_in(level, min, max, &mut |entity| {
-        if camera.is_some_and(|local| local.id() == entity.id()) {
-            return std::ops::ControlFlow::Continue(());
-        }
-        let is_player = entity
-            .kind(host)
-            .and_then(|kind| kind.id(host))
-            .as_deref()
-            == Some("minecraft:player");
-        if !is_player {
-            return std::ops::ControlFlow::Continue(());
-        }
-        let Some(pos) = host.entity_position(entity) else {
-            return std::ops::ControlFlow::Continue(());
-        };
-        let dx = pos[0] - (block[0] as f64 + 0.5);
-        let dz = pos[2] - (block[2] as f64 + 0.5);
-        let dy = pos[1] - (block[1] as f64 + 1.0);
-        if dx * dx + dz * dz <= 2.25 && (0.5..=1.0).contains(&dy) {
-            found = true;
-            return std::ops::ControlFlow::Break(());
-        }
-        std::ops::ControlFlow::Continue(())
-    });
-    found
-}
-
 #[derive(Default)]
 struct AboodClient {
     aura_enabled: AtomicBool,
@@ -82,6 +38,7 @@ struct AboodClient {
     attack_tick: AtomicU32,
     pending_totem_transfer: AtomicBool,
     pending_totem_ticks: AtomicU32,
+    crystal_placed_pending: AtomicBool,
 }
 
 #[mod_api::sunrise_mod]
@@ -210,21 +167,23 @@ impl Hooks for AboodClient {
             ) {
                 if let Some(level) = host.player_level(player) {
                     match host.crosshair_target() {
-                        Some(mod_api::CrosshairTarget::Block { pos, .. })
-                            if host.level_block(level, pos) == Some(obsidian)
-                                && enemy_above_obsidian(host, level, pos) =>
+                        Some(mod_api::CrosshairTarget::Block { state, .. })
+                            if state.block() == obsidian =>
                         {
+                            // The client SDK exposes the block under the crosshair here.
+                            // Releasing the vanilla use delay lets the held crystal action repeat.
                             let _ = host.set_right_click_delay(0);
-                            let _ = use_key.click(host);
+                            if use_key.click(host) {
+                                self.crystal_placed_pending.store(true, Ordering::Relaxed);
+                            }
                         }
-                        Some(mod_api::CrosshairTarget::Entity { entity, .. })
-                            if entity
-                                .kind(host)
-                                .and_then(|kind| kind.id(host))
-                                .as_deref()
-                                == Some("minecraft:end_crystal") =>
+                        Some(mod_api::CrosshairTarget::Entity { .. })
+                            if self.crystal_placed_pending.swap(false, Ordering::Relaxed) =>
                         {
-                            let _ = attack_key.click(host);
+                            // After placement the newly spawned crystal becomes the picked entity.
+                            if attack_key.click(host).is_ok() {
+                                self.crystal_placed_pending.store(false, Ordering::Relaxed);
+                            }
                         }
                         _ => {}
                     }
