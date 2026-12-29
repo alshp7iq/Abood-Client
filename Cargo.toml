@@ -1,9 +1,9 @@
 [package]
-name = "abood-client"
+name = "mod-abood-client"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Abood Client project for Horizon / Minecraft 26.3"
+description = "Abood Client native mod for Starling 0.9.3 / Minecraft 26.3"
 
 [dependencies]
-horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
