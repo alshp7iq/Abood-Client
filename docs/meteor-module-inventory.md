@@ -3,7 +3,7 @@
 This document tracks the upstream Meteor module surface being ported to the Sunrise/Starling native API.
 
 - Upstream: https://github.com/MeteorDevelopment/meteor-client
-- Upstream branch audited: `master`
+- Upstream branch audited: `master` at immutable revision `d55aa7ab3a5f44d4d2d150abc4af78d5ae8ffda7` (2026-12-25); see [pinned source notes](meteor-upstream.md).
 - Target: Starling 0.9.3 / Minecraft 26.3 / Sunrise SDK pinned in `sunrise-mod.toml`
 - Upstream license: GNU GPL v3. Any derivative implementation must remain GPL-3.0 and include source and attribution.
 - Inventory scope: top-level module classes under `systems/modules`; helper classes and nested mode implementations are not counted as standalone modules.
@@ -201,8 +201,13 @@ Preserve upstream module names, categories, settings, defaults, descriptions, an
 ## Status
 
 - [x] Audit upstream module inventory.
-- [x] Confirm target project and pinned native SDK.
+- [x] Pin the audited upstream Meteor revision and target Sunrise SDK.
+- [x] Audit the upstream AutoTotem source and compare it with the current native implementation.
 - [ ] Map Meteor settings and dependencies for every module.
 - [ ] Implement shared module registry, settings model, and category navigation.
 - [ ] Port modules in dependency order.
 - [ ] Verify each module in Starling runtime; CI compilation alone is not runtime verification.
+
+### Current implementation truth
+
+The native project currently contains a small set of prototype features, not a full Meteor port. `AutoTotem` is partial; `Aura`, `CrystalAura`, and the hitbox debug renderer are not parity implementations of Meteor's modules. The 165 entries in `src/meteor_catalog.rs` are identity metadata only. No other inventory entry should be described as implemented until its behavior is ported and tested.
