@@ -53,6 +53,8 @@ struct AboodClient {
     pending_totem_transfer: AtomicBool,
     pending_totem_ticks: AtomicU32,
     totem_delay_ticks: AtomicU32,
+    fall_last_y: Mutex<Option<f64>>,
+    fall_distance: Mutex<f64>,
     crystal_placed_pending: AtomicBool,
     crystal_base: Mutex<Option<[i32; 3]>>,
     crystal_aim_restore: Mutex<Option<([f32; 2], u8)>>,
@@ -585,18 +587,47 @@ impl Hooks for AboodClient {
         let use_elytra = TOTEM_ELYTRA.get()
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
-        let _fall_enabled = TOTEM_FALL.get()
+        let fall_enabled = TOTEM_FALL.get()
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
+        // Explosion prediction is not enabled until Sunrise exposes the same damage
+        // calculation inputs used by Meteor's DamageUtils; do not substitute a radius guess.
         let _explosion_enabled = TOTEM_EXPLOSION.get()
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let living = host.living(player.entity());
         let health = living.and_then(|entity| entity.health(host));
+        let absorption = living.and_then(|entity| entity.absorption(host)).unwrap_or(0.0);
         let gliding = use_elytra && living
             .and_then(|entity| entity.is_gliding(host))
             .unwrap_or(false);
-        if !should_hold_totem(strict, health, health_limit as f32, gliding) {
+
+        // Sunrise exposes client velocity and predicted player position, but not the
+        // server's accumulated fallDistance. Track downward movement locally and use
+        // vanilla's base fall-damage threshold as a conservative estimate.
+        let mut estimated_fall = 0.0_f64;
+        if let Some(position) = player.entity().position(host) {
+            let velocity_y = player.entity().delta_movement(host).map(|v| v[1]).unwrap_or(0.0);
+            if let Ok(mut last_y) = self.fall_last_y.lock() {
+                if let Some(previous_y) = *last_y {
+                    let dy = position[1] - previous_y;
+                    if velocity_y < -0.003 && dy < 0.0 && !gliding {
+                        if let Ok(mut distance) = self.fall_distance.lock() {
+                            *distance += -dy;
+                            estimated_fall = (*distance - 3.0).max(0.0);
+                        }
+                    } else if velocity_y >= -0.003 || gliding {
+                        if let Ok(mut distance) = self.fall_distance.lock() {
+                            *distance = 0.0;
+                        }
+                    }
+                }
+                *last_y = Some(position[1]);
+            }
+        }
+        let fall_could_kill = fall_enabled
+            && health.is_some_and(|hp| estimated_fall >= (hp + absorption) as f64);
+        if !should_hold_totem(strict, health, health_limit as f32, gliding, fall_could_kill) {
             self.totem_delay_ticks.store(0, Ordering::Relaxed);
             return;
         }
@@ -746,24 +777,30 @@ impl Hooks for AboodClient {
 /// Meteor AutoTotem's Smart/Strict decision, isolated for deterministic tests.
 /// Damage prediction is not included here; unsupported fall/explosion checks remain
 /// explicitly separate from this decision until the required native events are available.
-fn should_hold_totem(strict: bool, health: Option<f32>, threshold: f32, elytra: bool) -> bool {
-    strict || health.is_some_and(|value| value <= threshold) || elytra
+fn should_hold_totem(
+    strict: bool,
+    health: Option<f32>,
+    threshold: f32,
+    elytra: bool,
+    fall_could_kill: bool,
+) -> bool {
+    strict || health.is_some_and(|value| value <= threshold) || elytra || fall_could_kill
 }
 
 #[cfg(test)]
 mod tests {    #[test]
     fn auto_totem_strict_mode_always_holds() {
-        assert!(should_hold_totem(true, Some(20.0), 10.0, false));
-        assert!(should_hold_totem(true, None, 10.0, false));
+        assert!(should_hold_totem(true, Some(20.0), 10.0, false, false));
+        assert!(should_hold_totem(true, None, 10.0, false, false));
     }
 
     #[test]
     fn auto_totem_smart_mode_uses_health_threshold_and_elytra() {
-        assert!(should_hold_totem(false, Some(10.0), 10.0, false));
-        assert!(should_hold_totem(false, Some(4.0), 10.0, false));
-        assert!(!should_hold_totem(false, Some(10.1), 10.0, false));
-        assert!(should_hold_totem(false, Some(20.0), 10.0, true));
-        assert!(!should_hold_totem(false, None, 10.0, false));
+        assert!(should_hold_totem(false, Some(10.0), 10.0, false, false));
+        assert!(should_hold_totem(false, Some(4.0), 10.0, false, false));
+        assert!(!should_hold_totem(false, Some(10.1), 10.0, false, false));
+        assert!(should_hold_totem(false, Some(20.0), 10.0, true, false));
+        assert!(!should_hold_totem(false, None, 10.0, false, false));
     }
 
 
@@ -776,6 +813,12 @@ mod tests {    #[test]
         assert_eq!(TOTEM_KEY, "auto_totem");
         assert_eq!(HITBOX_KEY, "hitbox");
         assert_eq!(CRYSTAL_KEY, "crystal_aura");
+    }
+
+    #[test]
+    fn auto_totem_smart_mode_holds_when_estimated_fall_is_lethal() {
+        assert!(should_hold_totem(false, Some(4.0), 10.0, false, true));
+        assert!(!should_hold_totem(false, Some(4.0), 10.0, false, false));
     }
 
     #[test]
