@@ -817,8 +817,8 @@ mod tests {    #[test]
 
     #[test]
     fn auto_totem_smart_mode_holds_when_estimated_fall_is_lethal() {
-        assert!(should_hold_totem(false, Some(4.0), 10.0, false, true));
-        assert!(!should_hold_totem(false, Some(4.0), 10.0, false, false));
+        assert!(should_hold_totem(false, Some(20.0), 10.0, false, true));
+        assert!(!should_hold_totem(false, Some(20.0), 10.0, false, false));
     }
 
     #[test]
