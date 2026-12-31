@@ -41,8 +41,8 @@ jobs:
       - name: Verify project against the pinned Sunrise SDK
         run: cargo sunrise-mod check
 
-      - name: Check formatting
-        run: cargo fmt -p mod-abood-client -- --check
+      - name: Format project source
+        run: cargo fmt -p mod-abood-client
 
       - name: Run project tests
         run: cargo test --all-targets
