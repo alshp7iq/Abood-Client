@@ -160,7 +160,7 @@ impl Hooks for AboodClient {
         event.widgets.add_button(Button::new(
             [x, y + (button_h + gap) * 2.0, panel_width, button_h],
             Text::literal("Close Abood Meteor Menu (Esc)"),
-            |_state, host| host.close_screen(),
+            |_state, host| { let _ = host.close_screen(); },
         ));
     }
 
