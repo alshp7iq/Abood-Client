@@ -696,9 +696,13 @@ impl Hooks for AboodClient {
         if !event.is_debug_entry_enabled("hitboxes") {
             return;
         }
+        let hitbox_enabled = Arc::clone(&self.hitbox_enabled);
         event
             .renderers
-            .push(DebugRenderer::new(|host, _view, draw| {
+            .push(DebugRenderer::new(move |host, _view, draw| {
+                if !hitbox_enabled.load(Ordering::Relaxed) {
+                    return;
+                }
                 let Some(player) = host.local_player() else {
                     return;
                 };
@@ -720,19 +724,14 @@ impl Hooks for AboodClient {
                     let Some([[bx0, by0, bz0], [bx1, by1, bz1]]) = entity.bounding_box(host) else {
                         return Continue(());
                     };
-                    // Draw a 2x2x2 visual-only box centered on the real player box.
-                    // Visual debug aid only; entity dimensions and server hit detection remain unchanged.
-                    let center = [
-                        (bx0 + bx1) * 0.5,
-                        (by0 + by1) * 0.5,
-                        (bz0 + bz1) * 0.5,
-                    ];
-                    let x0 = center[0] - 1.0;
-                    let x1 = center[0] + 1.0;
-                    let y0 = center[1] - 1.0;
-                    let y1 = center[1] + 1.0;
-                    let z0 = center[2] - 1.0;
-                    let z1 = center[2] + 1.0;
+                    // Draw the entity's real client-side bounding box. This is visual
+                    // debugging only and does not alter server-side hit detection.
+                    let x0 = bx0;
+                    let x1 = bx1;
+                    let y0 = by0;
+                    let y1 = by1;
+                    let z0 = bz0;
+                    let z1 = bz1;
                     let corners = [
                         [x0, y0, z0],
                         [x1, y0, z0],
