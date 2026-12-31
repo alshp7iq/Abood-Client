@@ -33,6 +33,7 @@ fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
 #[derive(Default)]
 struct AboodClient {
     aura_enabled: AtomicBool,
+    aura_aim_restore: Mutex<Option<([f32; 2], u8)>>,
     totem_enabled: AtomicBool,
     hitbox_enabled: AtomicBool,
     crystal_enabled: AtomicBool,
@@ -163,15 +164,89 @@ impl Hooks for AboodClient {
             return;
         }
 
-        if self.aura_enabled.load(Ordering::Relaxed)
-            && matches!(
+        // Aura / client-side Reach assist: acquire the nearest player within 6 blocks,
+        // aim at their bounding-box center, then attack once the crosshair updates.
+        if self.aura_enabled.load(Ordering::Relaxed) {
+            if matches!(
                 host.crosshair_target(),
                 Some(mod_api::CrosshairTarget::Entity { .. })
-            )
-            && self.attack_tick.fetch_add(1, Ordering::Relaxed) % 2 == 0
-        {
-            if let Some(attack) = ATTACK_MAPPING.get() {
-                let _ = attack.click(host);
+            ) {
+                if self.attack_tick.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
+                    if let Some(attack) = ATTACK_MAPPING.get() {
+                        let _ = attack.click(host);
+                    }
+                }
+                if let Ok(mut guard) = self.aura_aim_restore.lock() {
+                    if let Some((rotation, _)) = guard.take() {
+                        let _ = host.set_local_rotation(rotation[0], rotation[1]);
+                    }
+                }
+            } else if let Some((restore_rotation, attempts)) =
+                self.aura_aim_restore.lock().ok().and_then(|g| *g)
+            {
+                if attempts >= 2 {
+                    let _ = host.set_local_rotation(restore_rotation[0], restore_rotation[1]);
+                    if let Ok(mut guard) = self.aura_aim_restore.lock() {
+                        *guard = None;
+                    }
+                } else if let Ok(mut guard) = self.aura_aim_restore.lock() {
+                    *guard = Some((restore_rotation, attempts + 1));
+                }
+            } else if let Some(player) = host.local_player() {
+                if let Some(origin) = player.entity().position(host) {
+                    let min = [origin[0] - 6.0, origin[1] - 6.0, origin[2] - 6.0];
+                    let max = [origin[0] + 6.0, origin[1] + 6.0, origin[2] + 6.0];
+                    let mut nearest: Option<(f64, [f64; 3])> = None;
+                    if let Some(level) = player.level(host) {
+                        let _ = level.visit_entities_in(host, min, max, &mut |entity| {
+                            if entity == player.entity()
+                                || entity.kind(host).and_then(|kind| kind.id(host)).as_deref()
+                                    != Some("minecraft:player")
+                            {
+                                return Continue(());
+                            }
+                            let Some([[min_x, min_y, min_z], [max_x, max_y, max_z]]) =
+                                entity.bounding_box(host)
+                            else {
+                                return Continue(());
+                            };
+                            let target = [
+                                (min_x + max_x) * 0.5,
+                                (min_y + max_y) * 0.5,
+                                (min_z + max_z) * 0.5,
+                            ];
+                            let dx = target[0] - origin[0];
+                            let dy = target[1] - (origin[1] + 1.62);
+                            let dz = target[2] - origin[2];
+                            let distance_sq = dx * dx + dy * dy + dz * dz;
+                            if distance_sq <= 36.0
+                                && nearest.as_ref().is_none_or(|(best, _)| distance_sq < *best)
+                            {
+                                nearest = Some((distance_sq, target));
+                            }
+                            Continue(())
+                        });
+                    }
+                    if let Some((_, target)) = nearest {
+                        let dx = target[0] - origin[0];
+                        let dy = target[1] - (origin[1] + 1.62);
+                        let dz = target[2] - origin[2];
+                        let horizontal = (dx * dx + dz * dz).sqrt();
+                        let yaw = (dz.atan2(dx).to_degrees() - 90.0) as f32;
+                        let pitch = (-dy.atan2(horizontal).to_degrees()) as f32;
+                        if let Some(rotation) = player.entity().rotation(host) {
+                            if host.set_local_rotation(yaw, pitch).is_ok() {
+                                if let Ok(mut guard) = self.aura_aim_restore.lock() {
+                                    *guard = Some((rotation, 0));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if let Ok(mut guard) = self.aura_aim_restore.lock() {
+            if let Some((rotation, _)) = guard.take() {
+                let _ = host.set_local_rotation(rotation[0], rotation[1]);
             }
         }
 
@@ -426,9 +501,9 @@ impl Hooks for AboodClient {
         {
             return;
         }
-        event.size[0] = 1.2;
+        event.size[0] = 2.0;
         event.size[1] = 2.0;
-        event.size[2] = 1.8;
+        event.size[2] = 2.0;
     }
 }
 
