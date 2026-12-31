@@ -593,10 +593,10 @@ impl Hooks for AboodClient {
             .unwrap_or(true);
         let living = host.living(player.entity());
         let smart_health = living
-            .and_then(|entity| host.living_health(entity))
+            .and_then(|entity| entity.health(host))
             .is_some_and(|health| health <= health_limit as f32);
         let gliding = use_elytra && living
-            .and_then(|entity| host.living_is_gliding(entity))
+            .and_then(|entity| entity.is_gliding(host))
             .unwrap_or(false);
         if !strict && !smart_health && !gliding {
             self.totem_delay_ticks.store(0, Ordering::Relaxed);
