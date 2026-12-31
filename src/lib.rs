@@ -523,7 +523,7 @@ impl Hooks for AboodClient {
                         return Continue(());
                     };
                     // Draw a 2x2x2 visual-only box centered on the real player box.
-                    // This intentionally does not change entity dimensions or server hit detection.
+                    // Visual debug aid only; entity dimensions and server hit detection remain unchanged.
                     let center = [
                         (bx0 + bx1) * 0.5,
                         (by0 + by1) * 0.5,
