@@ -580,13 +580,13 @@ impl Hooks for AboodClient {
             .and_then(|key| host.setting_f64(*key).ok())
             .unwrap_or(0.0) as u32;
         let health_limit = TOTEM_HEALTH.get()
-            .and_then(|key| host.setting_f64(key).ok())
+            .and_then(|key| host.setting_f64(*key).ok())
             .unwrap_or(10.0);
         let use_elytra = TOTEM_ELYTRA.get()
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let _fall_enabled = TOTEM_FALL.get()
-            .and_then(|key| host.setting_bool(key).ok())
+            .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let _explosion_enabled = TOTEM_EXPLOSION.get()
             .and_then(|key| host.setting_bool(key).ok())
