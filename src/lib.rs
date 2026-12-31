@@ -32,7 +32,6 @@ static TOTEM_DELAY: OnceLock<SettingKey> = OnceLock::new();
 static TOTEM_HEALTH: OnceLock<SettingKey> = OnceLock::new();
 static TOTEM_ELYTRA: OnceLock<SettingKey> = OnceLock::new();
 static TOTEM_FALL: OnceLock<SettingKey> = OnceLock::new();
-static TOTEM_EXPLOSION: OnceLock<SettingKey> = OnceLock::new();
 
 fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
     let mut toast = ModToast::new(Text::literal(title));
@@ -99,13 +98,6 @@ impl Hooks for AboodClient {
         ) {
             let _ = TOTEM_FALL.set(key);
             let _ = registrar.show_setting_when_choice("totem_fall", "totem_mode", 0);
-        }
-        if let Ok(key) = registrar.register_setting(
-            SettingSpec::toggle("totem_explosion", "abood_client.autototem.explosion", true)
-                .tooltip("abood_client.autototem.explosion.tooltip"),
-        ) {
-            let _ = TOTEM_EXPLOSION.set(key);
-            let _ = registrar.show_setting_when_choice("totem_explosion", "totem_mode", 0);
         }
 
         registrar.register_key_mapping(
@@ -591,11 +583,6 @@ impl Hooks for AboodClient {
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let fall_enabled = TOTEM_FALL.get()
-            .and_then(|key| host.setting_bool(*key).ok())
-            .unwrap_or(true);
-        // Explosion prediction is not enabled until Sunrise exposes the same damage
-        // calculation inputs used by Meteor's DamageUtils; do not substitute a radius guess.
-        let _explosion_enabled = TOTEM_EXPLOSION.get()
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let living = host.living(player.entity());
