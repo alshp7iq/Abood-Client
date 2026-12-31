@@ -592,13 +592,11 @@ impl Hooks for AboodClient {
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let living = host.living(player.entity());
-        let smart_health = living
-            .and_then(|entity| entity.health(host))
-            .is_some_and(|health| health <= health_limit as f32);
+        let health = living.and_then(|entity| entity.health(host));
         let gliding = use_elytra && living
             .and_then(|entity| entity.is_gliding(host))
             .unwrap_or(false);
-        if !strict && !smart_health && !gliding {
+        if !should_hold_totem(strict, health, health_limit as f32, gliding) {
             self.totem_delay_ticks.store(0, Ordering::Relaxed);
             return;
         }
@@ -745,8 +743,30 @@ impl Hooks for AboodClient {
 
 }
 
+/// Meteor AutoTotem's Smart/Strict decision, isolated for deterministic tests.
+/// Damage prediction is not included here; unsupported fall/explosion checks remain
+/// explicitly separate from this decision until the required native events are available.
+fn should_hold_totem(strict: bool, health: Option<f32>, threshold: f32, elytra: bool) -> bool {
+    strict || health.is_some_and(|value| value <= threshold) || elytra
+}
+
 #[cfg(test)]
-mod tests {
+mod tests {    #[test]
+    fn auto_totem_strict_mode_always_holds() {
+        assert!(should_hold_totem(true, Some(20.0), 10.0, false));
+        assert!(should_hold_totem(true, None, 10.0, false));
+    }
+
+    #[test]
+    fn auto_totem_smart_mode_uses_health_threshold_and_elytra() {
+        assert!(should_hold_totem(false, Some(10.0), 10.0, false));
+        assert!(should_hold_totem(false, Some(4.0), 10.0, false));
+        assert!(!should_hold_totem(false, Some(10.1), 10.0, false));
+        assert!(should_hold_totem(false, Some(20.0), 10.0, true));
+        assert!(!should_hold_totem(false, None, 10.0, false));
+    }
+
+
     use super::*;
 
     #[test]
