@@ -41,6 +41,16 @@ jobs:
       - name: Verify project against the pinned Sunrise SDK
         run: cargo sunrise-mod check
 
+      - name: Show Sunrise compiler diagnostics
+        if: always()
+        run: |
+          for log in "$HOME"/.cache/sunrise-mod/work/*/build.log; do
+            if [ -f "$log" ]; then
+              echo "===== $log ====="
+              cat "$log"
+            fi
+          done
+
       - name: Format project source
         run: cargo fmt -p mod-abood-client
 
