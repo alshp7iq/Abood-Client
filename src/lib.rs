@@ -1,7 +1,7 @@
 use mod_api::{
-    self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, EntitySizeEvent,
-    DebugRenderer, Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
-    ModKeyMappingRef, ModToast, Registrar, RegisterDebugRenderersEvent, RegistrationContext,
+    self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, DebugRenderer,
+    EntitySizeEvent, Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
+    ModKeyMappingRef, ModToast, RegisterDebugRenderersEvent, Registrar, RegistrationContext,
     SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
 };
 use std::ops::ControlFlow::{Break, Continue};
@@ -489,7 +489,6 @@ impl Hooks for AboodClient {
         }
     }
 
-
     fn register_debug_renderers(
         &self,
         _: &RegistrationContext,
@@ -499,46 +498,67 @@ impl Hooks for AboodClient {
         if !event.is_debug_entry_enabled("hitboxes") {
             return;
         }
-        event.renderers.push(DebugRenderer::new(|host, _view, draw| {
-            let Some(player) = host.local_player() else {
-                return;
-            };
-            let Some(origin) = player.entity().position(host) else {
-                return;
-            };
-            let Some(level) = player.level(host) else {
-                return;
-            };
-            let min = [origin[0] - 64.0, origin[1] - 64.0, origin[2] - 64.0];
-            let max = [origin[0] + 64.0, origin[1] + 64.0, origin[2] + 64.0];
-            let mut lines = Vec::new();
-            let _ = level.visit_entities_in(host, min, max, &mut |entity| {
-                if entity.kind(host).and_then(|kind| kind.id(host)).as_deref()
-                    != Some("minecraft:player")
-                {
-                    return Continue(());
-                }
-                let Some([[x0, y0, z0], [x1, y1, z1]]) = entity.bounding_box(host) else {
-                    return Continue(());
+        event
+            .renderers
+            .push(DebugRenderer::new(|host, _view, draw| {
+                let Some(player) = host.local_player() else {
+                    return;
                 };
-                let corners = [
-                    [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],
-                    [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],
-                ];
-                const EDGES: [(usize, usize); 12] = [
-                    (0,1), (1,2), (2,3), (3,0),
-                    (4,5), (5,6), (6,7), (7,4),
-                    (0,4), (1,5), (2,6), (3,7),
-                ];
-                for (a, b) in EDGES {
-                    lines.push(WorldLine::new(
-                        corners[a], corners[b], 0xFFFF_4040, 2.5, WorldDepth::Tested,
-                    ));
-                }
-                Continue(())
-            });
-            let _ = draw.lines(&lines);
-        }));
+                let Some(origin) = player.entity().position(host) else {
+                    return;
+                };
+                let Some(level) = player.level(host) else {
+                    return;
+                };
+                let min = [origin[0] - 64.0, origin[1] - 64.0, origin[2] - 64.0];
+                let max = [origin[0] + 64.0, origin[1] + 64.0, origin[2] + 64.0];
+                let mut lines = Vec::new();
+                let _ = level.visit_entities_in(host, min, max, &mut |entity| {
+                    if entity.kind(host).and_then(|kind| kind.id(host)).as_deref()
+                        != Some("minecraft:player")
+                    {
+                        return Continue(());
+                    }
+                    let Some([[x0, y0, z0], [x1, y1, z1]]) = entity.bounding_box(host) else {
+                        return Continue(());
+                    };
+                    let corners = [
+                        [x0, y0, z0],
+                        [x1, y0, z0],
+                        [x1, y0, z1],
+                        [x0, y0, z1],
+                        [x0, y1, z0],
+                        [x1, y1, z0],
+                        [x1, y1, z1],
+                        [x0, y1, z1],
+                    ];
+                    const EDGES: [(usize, usize); 12] = [
+                        (0, 1),
+                        (1, 2),
+                        (2, 3),
+                        (3, 0),
+                        (4, 5),
+                        (5, 6),
+                        (6, 7),
+                        (7, 4),
+                        (0, 4),
+                        (1, 5),
+                        (2, 6),
+                        (3, 7),
+                    ];
+                    for (a, b) in EDGES {
+                        lines.push(WorldLine::new(
+                            corners[a],
+                            corners[b],
+                            0xFFFF_4040,
+                            2.5,
+                            WorldDepth::Tested,
+                        ));
+                    }
+                    Continue(())
+                });
+                let _ = draw.lines(&lines);
+            }));
     }
 
     fn entity_size(&self, host: &dyn Host, event: &mut EntitySizeEvent<'_>) {
