@@ -54,7 +54,7 @@ Original descriptions:
 
 ## Current Starling implementation gap
 
-The current native code implements the Smart/Strict decision, inventory transfer, Elytra check, health threshold and a local downward-distance estimate. It does **not** yet implement Meteor-equivalent explosion prediction, hostile-player damage prediction, bed prediction, exact vanilla fall-distance/damage calculation, water checks, or the NoFall integration. The `explosion` setting is registered but its value is intentionally not used. Therefore this module is partial and must not be marked complete or advertised as full Meteor parity.
+The current native code implements the Smart/Strict decision, inventory transfer, Elytra check, health threshold and a local downward-distance estimate. It does **not** yet implement Meteor-equivalent explosion prediction, hostile-player damage prediction, bed prediction, exact vanilla fall-distance/damage calculation, water checks, or the NoFall integration. The `explosion` setting is currently **not exposed in the Starling UI** because its behavior is not implemented; this avoids presenting a non-functional control. Therefore this module is partial and must not be marked complete or advertised as full Meteor parity.
 
 ## Porting constraints
 
