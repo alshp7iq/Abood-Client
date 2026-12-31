@@ -4,9 +4,9 @@ use mod_api::client::widgets::Button;
 use mod_api::{
     InputKeyEvent, KeyAction, ScreenInitPostEvent, ScreenRenderPostEvent,
     self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, DebugRenderer,
-    Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
+    Hooks, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
     ModKeyMappingRef, ModToast, RegisterDebugRenderersEvent, Registrar, RegistrationContext,
-    SettingKey, SettingSpec, SettingValue, SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
+    SettingKey, SettingSpec, SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
 };
 use std::ops::ControlFlow::{Break, Continue};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -574,16 +574,16 @@ impl Hooks for AboodClient {
 
         // Smart/Strict mode selection and native settings.
         let strict = TOTEM_MODE.get()
-            .and_then(|key| host.setting_choice(key).ok())
+            .and_then(|key| host.setting_choice(*key).ok())
             .unwrap_or(0) == 1;
         let delay = TOTEM_DELAY.get()
-            .and_then(|key| host.setting_f64(key).ok())
+            .and_then(|key| host.setting_f64(*key).ok())
             .unwrap_or(0.0) as u32;
         let health_limit = TOTEM_HEALTH.get()
             .and_then(|key| host.setting_f64(key).ok())
             .unwrap_or(10.0);
         let use_elytra = TOTEM_ELYTRA.get()
-            .and_then(|key| host.setting_bool(key).ok())
+            .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let _fall_enabled = TOTEM_FALL.get()
             .and_then(|key| host.setting_bool(key).ok())
@@ -594,7 +594,7 @@ impl Hooks for AboodClient {
         let living = host.living(player.entity());
         let smart_health = living
             .and_then(|entity| host.living_health(entity))
-            .is_some_and(|health| health <= health_limit);
+            .is_some_and(|health| health <= health_limit as f32);
         let gliding = use_elytra && living
             .and_then(|entity| host.living_is_gliding(entity))
             .unwrap_or(false);
