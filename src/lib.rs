@@ -74,7 +74,7 @@ impl Hooks for AboodClient {
             ).tooltip("abood_client.autototem.mode.tooltip"),
         ) { let _ = TOTEM_MODE.set(key); }
         if let Ok(key) = registrar.register_setting(
-            SettingSpec::range("totem_delay", "abood_client.autototem.delay", 0.0, 1000.0, 1.0, 0.0)
+            SettingSpec::range("totem_delay", "abood_client.autototem.delay", 0.0, u32::MAX as f64, 1.0, 0.0)
                 .tooltip("abood_client.autototem.delay.tooltip"),
         ) { let _ = TOTEM_DELAY.set(key); }
         if let Ok(key) = registrar.register_setting(
