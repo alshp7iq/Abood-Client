@@ -2,7 +2,7 @@
 name = "mod-abood-client"
 version = "0.1.0"
 edition = "2024"
-license = "MIT"
+license = "GPL-3.0-only"
 description = "Abood Client native mod for Starling 0.9.3 / Minecraft 26.3"
 
 [dependencies]
