@@ -1,4 +1,6 @@
+use mod_api::client::widgets::Button;
 use mod_api::{
+    InputKeyEvent, KeyAction, ScreenInitPostEvent, ScreenRenderPostEvent,
     self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, DebugRenderer,
     Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
     ModKeyMappingRef, ModToast, RegisterDebugRenderersEvent, Registrar, RegistrationContext,
@@ -6,13 +8,14 @@ use mod_api::{
 };
 use std::ops::ControlFlow::{Break, Continue};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const MOD_ID: &str = "abood_client";
 const AURA_KEY: &str = "aura";
 const TOTEM_KEY: &str = "auto_totem";
 const HITBOX_KEY: &str = "hitbox";
 const CRYSTAL_KEY: &str = "crystal_aura";
+const MENU_ID: &str = "abood_client:meteor_menu";
 
 static AURA_MAPPING: OnceLock<ModKeyMappingRef> = OnceLock::new();
 static TOTEM_MAPPING: OnceLock<ModKeyMappingRef> = OnceLock::new();
@@ -33,11 +36,11 @@ fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
 
 #[derive(Default)]
 struct AboodClient {
-    aura_enabled: AtomicBool,
+    aura_enabled: Arc<AtomicBool>,
     aura_aim_restore: Mutex<Option<([f32; 2], u8)>>,
-    totem_enabled: AtomicBool,
-    hitbox_enabled: AtomicBool,
-    crystal_enabled: AtomicBool,
+    totem_enabled: Arc<AtomicBool>,
+    hitbox_enabled: Arc<AtomicBool>,
+    crystal_enabled: Arc<AtomicBool>,
     attack_tick: AtomicU32,
     pending_totem_transfer: AtomicBool,
     pending_totem_ticks: AtomicU32,
@@ -93,6 +96,85 @@ impl Hooks for AboodClient {
         if let Ok(mapping) = context.vanilla_key_mapping("key.use") {
             let _ = USE_MAPPING.set(mapping);
         }
+    }
+
+    fn input_key(&self, host: &mut dyn ClientHost, event: &mut InputKeyEvent<'_>) {
+        if event.action == KeyAction::Press && event.key == "key.keyboard.f8" && host.playing() {
+            host.mod_screen_open(MENU_ID);
+        }
+    }
+
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        if host.mod_screen() != Some(MENU_ID) {
+            return;
+        }
+        let [width, height] = event.screen.rect[2..4]
+            .try_into()
+            .unwrap_or([320.0_f32, 240.0_f32]);
+        let panel_width = 236.0_f32;
+        let x = ((width - panel_width) * 0.5).max(8.0);
+        let y = ((height - 150.0) * 0.5).max(8.0);
+        let button_w = 110.0_f32;
+        let button_h = 22.0_f32;
+        let gap = 8.0_f32;
+
+        let aura = Arc::clone(&self.aura_enabled);
+        event.widgets.add_button(Button::new(
+            [x, y, button_w, button_h],
+            Text::literal("Combat: Aura"),
+            move |state, _host| {
+                let on = !aura.fetch_xor(true, Ordering::Relaxed);
+                state.message = Text::literal(format!("Aura {}", if on { "ON" } else { "OFF" }));
+            },
+        ));
+        let totem = Arc::clone(&self.totem_enabled);
+        event.widgets.add_button(Button::new(
+            [x + button_w + gap, y, button_w, button_h],
+            Text::literal("Player: Auto Totem"),
+            move |state, _host| {
+                let on = !totem.fetch_xor(true, Ordering::Relaxed);
+                state.message = Text::literal(format!("Auto Totem {}", if on { "ON" } else { "OFF" }));
+            },
+        ));
+        let hitbox = Arc::clone(&self.hitbox_enabled);
+        event.widgets.add_button(Button::new(
+            [x, y + button_h + gap, button_w, button_h],
+            Text::literal("Render: Hitbox"),
+            move |state, _host| {
+                let on = !hitbox.fetch_xor(true, Ordering::Relaxed);
+                state.message = Text::literal(format!(
+                    "Debug box {} (visual only)",
+                    if on { "ON" } else { "OFF" }
+                ));
+            },
+        ));
+        let crystal = Arc::clone(&self.crystal_enabled);
+        event.widgets.add_button(Button::new(
+            [x + button_w + gap, y + button_h + gap, button_w, button_h],
+            Text::literal("Combat: Crystal Aura"),
+            move |state, _host| {
+                let on = !crystal.fetch_xor(true, Ordering::Relaxed);
+                state.message = Text::literal(format!("Crystal Aura {}", if on { "ON" } else { "OFF" }));
+            },
+        ));
+        event.widgets.add_button(Button::new(
+            [x, y + (button_h + gap) * 2.0, panel_width, button_h],
+            Text::literal("Close Abood Meteor Menu (Esc)"),
+            |_state, host| host.close_screen(),
+        ));
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        if host.mod_screen() != Some(MENU_ID) {
+            return;
+        }
+        let [width, height] = event.draw.size();
+        let panel_width = 252.0_f32;
+        let panel_height = 112.0_f32;
+        let x = (width - panel_width) * 0.5;
+        let y = (height - panel_height) * 0.5 - 8.0;
+        event.draw.fill([x, y, panel_width, panel_height], 0xE0181B24);
+        event.draw.fill([x, y, panel_width, 2.0], 0xFF4C8DFF);
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
