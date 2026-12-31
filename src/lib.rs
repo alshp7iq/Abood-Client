@@ -305,7 +305,10 @@ impl Hooks for AboodClient {
         if self.aura_enabled.load(Ordering::Relaxed) {
             if matches!(
                 host.crosshair_target(),
-                Some(mod_api::CrosshairTarget::Entity { .. })
+                Some(mod_api::CrosshairTarget::Entity { entity, .. })
+                    if entity.kind(host)
+                        .and_then(|kind| kind.id(host))
+                        .as_deref() == Some("minecraft:player")
             ) {
                 if self.attack_tick.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
                     if let Some(attack) = ATTACK_MAPPING.get() {
