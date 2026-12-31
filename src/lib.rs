@@ -1,6 +1,6 @@
 use mod_api::{
     self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, DebugRenderer,
-    EntitySizeEvent, Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
+    Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
     ModKeyMappingRef, ModToast, RegisterDebugRenderersEvent, Registrar, RegistrationContext,
     SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
 };
@@ -519,9 +519,22 @@ impl Hooks for AboodClient {
                     {
                         return Continue(());
                     }
-                    let Some([[x0, y0, z0], [x1, y1, z1]]) = entity.bounding_box(host) else {
+                    let Some([[bx0, by0, bz0], [bx1, by1, bz1]]) = entity.bounding_box(host) else {
                         return Continue(());
                     };
+                    // Draw a 2x2x2 visual-only box centered on the real player box.
+                    // This intentionally does not change entity dimensions or server hit detection.
+                    let center = [
+                        (bx0 + bx1) * 0.5,
+                        (by0 + by1) * 0.5,
+                        (bz0 + bz1) * 0.5,
+                    ];
+                    let x0 = center[0] - 1.0;
+                    let x1 = center[0] + 1.0;
+                    let y0 = center[1] - 1.0;
+                    let y1 = center[1] + 1.0;
+                    let z0 = center[2] - 1.0;
+                    let z1 = center[2] + 1.0;
                     let corners = [
                         [x0, y0, z0],
                         [x1, y0, z0],
@@ -561,23 +574,6 @@ impl Hooks for AboodClient {
             }));
     }
 
-    fn entity_size(&self, host: &dyn Host, event: &mut EntitySizeEvent<'_>) {
-        if !self.hitbox_enabled.load(Ordering::Relaxed) {
-            return;
-        }
-        if event
-            .entity
-            .kind(host)
-            .and_then(|kind| kind.id(host))
-            .as_deref()
-            != Some("minecraft:player")
-        {
-            return;
-        }
-        event.size[0] = 2.0;
-        event.size[1] = 2.0;
-        event.size[2] = 2.0;
-    }
 }
 
 #[cfg(test)]
