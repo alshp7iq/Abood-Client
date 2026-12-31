@@ -591,13 +591,12 @@ impl Hooks for AboodClient {
         let _explosion_enabled = TOTEM_EXPLOSION.get()
             .and_then(|key| host.setting_bool(key).ok())
             .unwrap_or(true);
-        let smart_health = player.body(host)
-            .and_then(|body| host.living(body.entity()))
-            .and_then(|living| living.health(host))
+        let living = host.living(player.entity());
+        let smart_health = living
+            .and_then(|entity| entity.health(host))
             .is_some_and(|health| health <= health_limit);
-        let gliding = use_elytra && player.body(host)
-            .and_then(|body| host.living(body.entity()))
-            .and_then(|living| living.is_gliding(host))
+        let gliding = use_elytra && living
+            .and_then(|entity| entity.is_gliding(host))
             .unwrap_or(false);
         if !strict && !smart_health && !gliding {
             self.totem_delay_ticks.store(0, Ordering::Relaxed);
