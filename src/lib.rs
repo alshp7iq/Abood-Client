@@ -1,3 +1,5 @@
+mod meteor_catalog;
+
 use mod_api::client::widgets::Button;
 use mod_api::{
     InputKeyEvent, KeyAction, ScreenInitPostEvent, ScreenRenderPostEvent,
