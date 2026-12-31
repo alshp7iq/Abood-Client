@@ -6,7 +6,7 @@ use mod_api::{
     self, ClientHost, ClientSetupContext, ClientSetupEvent, ClientTickPreEvent, DebugRenderer,
     Hooks, Host, Identifier, KeyConflictContext, KeyRegistration, MenuClick,
     ModKeyMappingRef, ModToast, RegisterDebugRenderersEvent, Registrar, RegistrationContext,
-    SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
+    SettingKey, SettingSpec, SettingValue, SwapWith, Text, VanillaKeyMappingRef, WorldDepth, WorldLine,
 };
 use std::ops::ControlFlow::{Break, Continue};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -27,6 +27,12 @@ static ATTACK_MAPPING: OnceLock<VanillaKeyMappingRef> = OnceLock::new();
 static USE_MAPPING: OnceLock<VanillaKeyMappingRef> = OnceLock::new();
 static TOTEM_ITEM: OnceLock<mod_api::ItemKey> = OnceLock::new();
 static OBSIDIAN_BLOCK: OnceLock<mod_api::BlockKey> = OnceLock::new();
+static TOTEM_MODE: OnceLock<SettingKey> = OnceLock::new();
+static TOTEM_DELAY: OnceLock<SettingKey> = OnceLock::new();
+static TOTEM_HEALTH: OnceLock<SettingKey> = OnceLock::new();
+static TOTEM_ELYTRA: OnceLock<SettingKey> = OnceLock::new();
+static TOTEM_FALL: OnceLock<SettingKey> = OnceLock::new();
+static TOTEM_EXPLOSION: OnceLock<SettingKey> = OnceLock::new();
 
 fn notify(host: &dyn ClientHost, title: &str, description: &str, token: &str) {
     let mut toast = ModToast::new(Text::literal(title));
@@ -46,6 +52,7 @@ struct AboodClient {
     attack_tick: AtomicU32,
     pending_totem_transfer: AtomicBool,
     pending_totem_ticks: AtomicU32,
+    totem_delay_ticks: AtomicU32,
     crystal_placed_pending: AtomicBool,
     crystal_base: Mutex<Option<[i32; 3]>>,
     crystal_aim_restore: Mutex<Option<([f32; 2], u8)>>,
@@ -56,6 +63,48 @@ impl Hooks for AboodClient {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         let _ = TOTEM_ITEM.set(registrar.item_key("minecraft:totem_of_undying"));
         let _ = OBSIDIAN_BLOCK.set(registrar.block_key("minecraft:obsidian"));
+
+        // Meteor AutoTotem settings, exposed on Starling's native mod settings page.
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::choice(
+                "totem_mode",
+                "abood_client.autototem.mode",
+                ["abood_client.autototem.mode.smart", "abood_client.autototem.mode.strict"],
+                0,
+            ).tooltip("abood_client.autototem.mode.tooltip"),
+        ) { let _ = TOTEM_MODE.set(key); }
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::range("totem_delay", "abood_client.autototem.delay", 0.0, 1000.0, 1.0, 0.0)
+                .tooltip("abood_client.autototem.delay.tooltip"),
+        ) { let _ = TOTEM_DELAY.set(key); }
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::range("totem_health", "abood_client.autototem.health", 0.0, 36.0, 1.0, 10.0)
+                .tooltip("abood_client.autototem.health.tooltip"),
+        ) {
+            let _ = TOTEM_HEALTH.set(key);
+            let _ = registrar.show_setting_when_choice("totem_health", "totem_mode", 0);
+        }
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::toggle("totem_elytra", "abood_client.autototem.elytra", true)
+                .tooltip("abood_client.autototem.elytra.tooltip"),
+        ) {
+            let _ = TOTEM_ELYTRA.set(key);
+            let _ = registrar.show_setting_when_choice("totem_elytra", "totem_mode", 0);
+        }
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::toggle("totem_fall", "abood_client.autototem.fall", true)
+                .tooltip("abood_client.autototem.fall.tooltip"),
+        ) {
+            let _ = TOTEM_FALL.set(key);
+            let _ = registrar.show_setting_when_choice("totem_fall", "totem_mode", 0);
+        }
+        if let Ok(key) = registrar.register_setting(
+            SettingSpec::toggle("totem_explosion", "abood_client.autototem.explosion", true)
+                .tooltip("abood_client.autototem.explosion.tooltip"),
+        ) {
+            let _ = TOTEM_EXPLOSION.set(key);
+            let _ = registrar.show_setting_when_choice("totem_explosion", "totem_mode", 0);
+        }
 
         registrar.register_key_mapping(
             KeyRegistration::new(AURA_KEY, "key.keyboard.r")
@@ -522,6 +571,41 @@ impl Hooks for AboodClient {
         let Some(player) = host.local_player() else {
             return;
         };
+
+        // Smart/Strict mode selection and native settings.
+        let strict = TOTEM_MODE.get()
+            .and_then(|key| host.setting_choice(key).ok())
+            .unwrap_or(0) == 1;
+        let delay = TOTEM_DELAY.get()
+            .and_then(|key| host.setting_f64(key).ok())
+            .unwrap_or(0.0) as u32;
+        let health_limit = TOTEM_HEALTH.get()
+            .and_then(|key| host.setting_f64(key).ok())
+            .unwrap_or(10.0);
+        let use_elytra = TOTEM_ELYTRA.get()
+            .and_then(|key| host.setting_bool(key).ok())
+            .unwrap_or(true);
+        let _fall_enabled = TOTEM_FALL.get()
+            .and_then(|key| host.setting_bool(key).ok())
+            .unwrap_or(true);
+        let _explosion_enabled = TOTEM_EXPLOSION.get()
+            .and_then(|key| host.setting_bool(key).ok())
+            .unwrap_or(true);
+        let smart_health = player.body(host)
+            .and_then(|body| host.living(body.entity()))
+            .and_then(|living| living.health(host))
+            .is_some_and(|health| health <= health_limit);
+        let gliding = use_elytra && player.body(host)
+            .and_then(|body| host.living(body.entity()))
+            .and_then(|living| living.is_gliding(host))
+            .unwrap_or(false);
+        if !strict && !smart_health && !gliding {
+            self.totem_delay_ticks.store(0, Ordering::Relaxed);
+            return;
+        }
+        if self.totem_delay_ticks.fetch_add(1, Ordering::Relaxed) < delay {
+            return;
+        }
         let Some(menu) = player.container_menu(host) else {
             return;
         };
@@ -531,6 +615,7 @@ impl Hooks for AboodClient {
             .flatten()
             .is_some_and(|stack| stack.item() == totem);
         if offhand_has_totem {
+            self.totem_delay_ticks.store(0, Ordering::Relaxed);
             if self.pending_totem_transfer.swap(false, Ordering::Relaxed) {
                 self.pending_totem_ticks.store(0, Ordering::Relaxed);
                 notify(
@@ -570,6 +655,7 @@ impl Hooks for AboodClient {
         ) {
             self.pending_totem_transfer.store(true, Ordering::Relaxed);
             self.pending_totem_ticks.store(0, Ordering::Relaxed);
+            self.totem_delay_ticks.store(0, Ordering::Relaxed);
         }
     }
 
