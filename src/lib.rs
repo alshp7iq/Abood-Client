@@ -589,7 +589,7 @@ impl Hooks for AboodClient {
             .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let _explosion_enabled = TOTEM_EXPLOSION.get()
-            .and_then(|key| host.setting_bool(key).ok())
+            .and_then(|key| host.setting_bool(*key).ok())
             .unwrap_or(true);
         let living = host.living(player.entity());
         let smart_health = living
