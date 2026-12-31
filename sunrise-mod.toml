@@ -3,7 +3,7 @@ name = "Abood Client"
 version = "0.1.0"
 description = "Abood Client native mod for Starling 0.9.3 / Minecraft 26.3"
 authors = ["alshp7iq"]
-license = "MIT"
+license = "GPL-3.0-only"
 side = "both"
 
 [native]
