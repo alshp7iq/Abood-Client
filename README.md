@@ -1,36 +1,30 @@
-# Abood Client — Horizon 26.3
+# Meteor Client for Starling (Abood port)
 
-This repository is a **project scaffold** pinned to the Horizon Minecraft 26.3 SDK.
+A native Starling/Sunrise porting project for the upstream [Meteor Client](https://github.com/MeteorDevelopment/meteor-client).
 
-## Current status
+## Target
 
-The repository structure, metadata, tests, and GitHub Actions workflow are included.
-The following requested gameplay features are **not implemented** in this archive:
+- Starling 0.9.3
+- Minecraft 26.3
+- Sunrise SDK pinned in `sunrise-mod.toml`
+- Native Rust mod package: `.smod`
 
-- KillAura / automatic attacking
-- AutoTotem
-- Hitbox expansion
+## Compatibility goal
 
-The pinned public template establishes the project format, but it does not establish
-that the required client-side combat and entity-collision APIs are available. The
-source intentionally does not pretend these features work. Do not treat this ZIP
-as a finished cheat or an installable, tested HMOD.
+The goal is to preserve Meteor's original module structure and behavior: categories, module names, settings, defaults, descriptions, and controls. Fabric integration is replaced with supported Sunrise native APIs so the package can load through Starling's normal mod system and use the logged-in game session.
 
-## Files
+This is a port, not a menu-only imitation. The existing Abood prototype is not yet a complete Meteor port. A successful native build only proves that the current source compiles and packages; it does not prove that all Meteor modules have been ported or tested in-game.
 
-- `Cargo.toml` — Rust package and Horizon API dependency
-- `horizon-mod.toml` — Horizon 26.3 SDK pins
-- `src/lib.rs` — project entry point and metadata tests
-- `.github/workflows/build.yml` — validation and native HMOD build workflow
+## Port inventory
+
+The upstream audit found **165 top-level modules** across Combat, Misc, Movement, Player, Render, and World. The tracked checklist is in [docs/meteor-module-inventory.md](docs/meteor-module-inventory.md).
+
+Implementation must preserve upstream settings and behavior wherever the target API allows it. Features that depend on unavailable hooks or server-side authority must be marked as blocked rather than represented by nonfunctional placeholders.
 
 ## Build
 
-Push these files to the `main` branch. GitHub Actions runs formatting/tests,
-installs the builder matching the pinned Horizon revision, fetches the SDK,
-and attempts to build the HMOD. The artifact is available only if that build
-succeeds.
+The pinned Sunrise SDK and build workflow are configured in this repository. GitHub Actions runs the native SDK check, formatting, tests, and `cargo sunrise-mod build`. A downloadable `.smod` is produced only when that workflow succeeds.
 
-## Safety
+## License and attribution
 
-Use gameplay modifications only in worlds/servers where you have permission.
-This project contains no anti-cheat bypass, stealth, or evasion functionality.
+Meteor Client is licensed under GNU GPL v3. This derivative port is therefore licensed under **GPL-3.0-only**. See [LICENSE](LICENSE) and the upstream [Meteor Client repository](https://github.com/MeteorDevelopment/meteor-client). Source changes and the corresponding source code must remain available under GPL-3.0.
