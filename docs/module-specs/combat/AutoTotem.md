@@ -44,7 +44,7 @@ Original descriptions:
 ## Porting constraints
 
 - Preserve the six settings above and the Smart-only visibility rules.
-- Sunrise's native settings API supports Toggle, Choice and Range. The upstream delay has no maximum, so a bounded slider must not be substituted without documenting the behavioral difference; a numeric input or a carefully justified compatible range is needed.
+- Sunrise's native settings API supports Toggle, Choice and Range. The port exposes delay from 0 through `u32::MAX` ticks because its tick counter is `u32`; this is the implementation's representational ceiling, whereas Meteor's integer setting has no declared maximum.
 - The port must use the supported native inventory/offhand and player-state APIs. Do not report a successful equip until the offhand state confirms it.
 - The damage prediction helper and protected-from-death packet/event need explicit Sunrise equivalents. If either is unavailable, mark that part blocked rather than silently approximating it.
 - This specification does not authorize changing server-side reach or hitbox behavior.
